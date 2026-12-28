@@ -107,40 +107,7 @@ function trophee(nom, or, gagne = true) {
 }
 
 /* ---------- Héros ---------- */
-const NF = 24, ECH = .372, FIN = 3; // images par boucle, taille du héros dans le décor, finesse du tracé
-const plan = {}; let auChargement = () => {};
-HEROS.forEach((h, r) => {
-  const lire = src => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = src; });
-  const pixels = (i, w, hh) => { const c = toile(w, hh), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, w, hh); return x.getImageData(0, 0, w, hh).data; };
-  Promise.all([lire(h.img), lire(h.carte)]).then(([a, b]) => { plan[r] = { ...h, src: pixels(a, h.w, h.h), mv: pixels(b, h.w, h.h), im: {} }; auChargement(r); }, () => {});
-});
-/* Une image de la boucle : on déforme le dessin (respiration, vent), on ferme les yeux, on fait vibrer les lueurs. */
-function imageHeros(r, n, clin) {
-  const h = plan[r]; if (!h) return null;
-  const cle = n + (clin ? 'c' : ''); if (h.im[cle]) return h.im[cle];
-  const { w, h: H, src, mv, ax, sol } = h, c = toile(w, H), x = c.getContext('2d'), d = x.createImageData(w, H), o = d.data;
-  const f = n / NF * Math.PI * 2, souffle = 1.5 + 1.5 * Math.sin(f), amp = [0, 7, 6, 8, 8, 9][r], tif = [1.4, 1.4, 1.4, 1.4, 3, 3.5][r], hanche = sol - 95, haut = sol - 185;
-  for (let y = 0; y < H; y++) {
-    const u = Math.max(0, Math.min(1, (hanche - y) / (hanche - haut))), dy0 = souffle * u * u * (3 - 2 * u);
-    for (let i = 0; i < w; i++) {
-      const q = (y * w + i) * 4, t = mv[q] / 255, k = mv[q + 1] / 255; let sx = i, sy = y + dy0;
-      if (t) { const g = f - Math.abs(i - ax) * .035 - y * .012; sx += t * amp * .45 * Math.sin(g); sy += t * amp * Math.cos(g); }
-      if (k) sx += k * tif * Math.sin(f - y * .06);
-      const X = Math.floor(sx), Y = Math.floor(sy), a = sx - X, b = sy - Y; let R = 0, G = 0, B = 0, A = 0;
-      for (let m = 0; m < 4; m++) { const xx = X + (m & 1), yy = Y + (m >> 1), p = (m & 1 ? a : 1 - a) * (m >> 1 ? b : 1 - b); if (!p || xx < 0 || yy < 0 || xx >= w || yy >= H) continue; const z = (yy * w + xx) * 4, l = src[z + 3] * p; R += src[z] * l; G += src[z + 1] * l; B += src[z + 2] * l; A += l; }
-      if (!A) continue;
-      o[q] = R / A; o[q + 1] = G / A; o[q + 2] = B / A;
-      o[q + 3] = r > 2 && A < 235 ? A * (.8 + .2 * Math.sin(f * 2 + y * .09 + i * .05)) : A; // lueurs
-    }
-  }
-  x.putImageData(d, 0, 0);
-  if (clin) for (const [x0, y0, x1, y1] of h.yeux) { // paupière : la peau descend, un trait la ferme
-    const dy = Math.round(souffle), p = x.getImageData(Math.round((x0 + x1) / 2), y1 + 3 - dy, 1, 1).data;
-x.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; x.fillRect(x0 + 1, y0 + 1 - dy, x1 - x0 - 1, y1 - y0);
-    x.fillStyle = '#6b3f36'; x.fillRect(x0 + 1, y1 - 1 - dy, x1 - x0 - 1, 1); x.fillStyle = '#a8705a'; x.fillRect(x0 + 2, y1 - dy, x1 - x0 - 3, 1);
-  }
-  return h.im[cle] = c;
-}
+const ECH = .372; // taille du héros dans le décor
 const alea2 = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const AURAS = [
   null,
@@ -150,9 +117,9 @@ const AURAS = [
   { c: ['#7a3ff0', '#b48bff', '#f1e8ff'], w: 46, h: 104, a: .34, foudre: ['#8fe6ff', '#ffffff'] },
   { c: ['#ffb92e', '#ffe08a', '#ffffff'], w: 60, h: 118, a: .3, foudre: ['#ffd94f', '#ffffff'] },
 ];
-/* o.x : contexte 2D ; cx : axe du héros ; sol : ligne du sol ; t : image ; devant : couche avant ou arrière */
-function aura(x, r, cx, sol, t, devant) {
-  const pt = (a, b, w, h, c, al = 1) => { x.globalAlpha = al; x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), w, h); x.globalAlpha = 1; };
+/* x : contexte 2D, fin : pixels d'écran par unité ; cx : axe du héros ; sol : ligne du sol ; t : temps continu ; devant : couche avant ou arrière */
+function aura(x, r, cx, sol, t, devant, fin) {
+  const pt = (a, b, w, h, c, al = 1) => { x.globalAlpha = al; x.fillStyle = c; x.fillRect(Math.round(a * fin) / fin, Math.round(b * fin) / fin, w, h); x.globalAlpha = 1; };
   const A = AURAS[r];
   const anneau = (R, k, c, al, ep = 1) => { const n = Math.round(R * 7); for (let i = 0; i < n; i++) { const g = i / n * 6.283; if ((Math.sin(g) > 0) === devant) pt(cx + Math.cos(g) * R, sol + Math.sin(g) * R * k, ep + 1, ep, c, al); } };
   const eclair = (x0, y0, x1, y1, graine, amp, C) => { const n = 7, P = []; for (let i = 0; i <= n; i++) { const f = i / n, m = i && i < n ? amp : 0; P.push([x0 + (x1 - x0) * f + (alea2(graine + i) - .5) * m, y0 + (y1 - y0) * f + (alea2(graine + i + 50) - .5) * m * .5]); }
@@ -178,7 +145,6 @@ function aura(x, r, cx, sol, t, devant) {
     if (r === 5) { const M = Math.floor(t / 19), F = t % 19; if (F < 4 && !devant) { const s = M % 2 ? 1 : -1, X = cx + s * (30 + alea2(M) * 26); eclair(X + s * 10, sol - 170, X, sol, M * 13, 26, A.foudre); } if (F < 7 && devant) { const s = M % 2 ? 1 : -1, X = cx + s * (30 + alea2(M) * 26); for (let i = 0; i < 8; i++) { const g = Math.PI + i / 7 * Math.PI; pt(X + Math.cos(g) * F * 2.4, sol + Math.sin(g) * F * 1.8, 2, 2, i % 2 ? '#fff0b0' : '#ffffff', 1 - F / 8); } }
       if (devant) for (let i = 0; i < 6; i++) { const X = cx + (i - 2.5) * 19, Y = sol - 6 - i % 3 * 5 - Math.sin(t / 9 + i) * 3; pt(X, Y, 4, 3, '#8d8494'); pt(X, Y, 4, 1, '#c9c0cf'); pt(X + 3, Y + 1, 1, 2, '#5e566a'); } } }
 }
-const vol = (r, t) => r === 5 ? -8 + Math.sin(t / 7) * 2.4 : 0;
 
 const memo = {};
 const garde = (cle, f) => memo[cle] || (memo[cle] = f());
@@ -200,20 +166,27 @@ function pix(nom, h = 32) {
   return `<img class="px pi" src="${src}" style="height:${h}px" alt="">`;
 }
 const PIX_ACT = { muscu: 'haltere', velo: 'velo', marche: 'botte', repos: 'lune' };
-/* Héros animé avec son aura, pour les écrans hors taverne : <canvas data-heros="rang"> */
+/* Héros vivant, en trois calques : aura arrière, héros, aura avant.
+   Le héros respire par une animation CSS (étirement depuis les pieds), donc à la fréquence de l'écran ; seule l'aura est redessinée. */
 const HAW = 146, HAH = 172;
-const canvasHeros = (r, h, joie = 0) => `<canvas data-heros="${r}" data-joie="${joie}" width="${HAW * FIN}" height="${HAH * FIN}" style="height:${h}px" role="img" aria-label="Ton héros, rang ${RANGS[r].nom}"></canvas>`;
-/* x : contexte où 1 unité = 1 pixel du décor */
-function dessineHeros(x, r, cx, sol, t, joie = 0) {
-  aura(x, r, cx, sol, t, false);
-  x.globalAlpha = .28; x.fillStyle = '#3a224a'; for (let j = -2; j < 3; j++) { const l = Math.round(21 * Math.sqrt(1 - j * j / 9)); x.fillRect(cx - l, sol + j, l * 2, 1); } x.globalAlpha = 1;
-  const h = plan[r], i = imageHeros(r, t % NF, t % 62 === 20 || t % 62 === 21); if (i) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, cx - h.ax * ECH, sol + 1 - h.sol * ECH + vol(r, t) - joie, h.w * ECH, h.h * ECH); }
-  aura(x, r, cx, sol, t, true);
-}
+const calquesHeros = (r, w, h, sol) => {
+  const i = HEROS[r], pc = (a, b) => (a / b * 100).toFixed(3) + '%';
+  return `<canvas></canvas><span class="corps${r === 5 ? ' vole' : ''}"><img src="${i.img}" alt="" draggable="false" style="left:${pc(w / 2 - i.ax * ECH, w)};top:${pc(sol + 1 - i.sol * ECH, h)};width:${pc(i.w * ECH, w)};height:${pc(i.h * ECH, h)};transform-origin:${pc(i.ax, i.w)} ${pc(i.sol, i.h)}"></span><canvas></canvas>`;
+};
+const canvasHeros = (r, h, joie = 0) => `<div class="heros${joie ? ' joie' : ''}" data-heros="${r}" style="height:${h}px;width:${h * HAW / HAH}px" role="img" aria-label="Ton héros, rang ${RANGS[r].nom}">${calquesHeros(r, HAW, HAH, HAH - 14)}</div>`;
 const calme = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* Anime l'aura d'un héros tant qu'il est affiché. k : pixels d'écran par unité. */
+function animeAura(el, r, w, h, sol, k) {
+  const [ar, av] = [...el.querySelectorAll('canvas')].map(c => { c.width = Math.round(w * k); c.height = Math.round(h * k); return c.getContext('2d'); });
+  const trace = t => {
+    for (const x of [ar, av]) { x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); }
+    aura(ar, r, w / 2, sol, t, false, k);
+    ar.globalAlpha = .28; ar.fillStyle = '#3a224a'; for (let j = -2; j < 3; j++) { const l = Math.round(21 * Math.sqrt(1 - j * j / 9)); ar.fillRect(w / 2 - l, sol + j, l * 2, 1); } ar.globalAlpha = 1;
+    aura(av, r, w / 2, sol, t, true, k);
+  };
+  const jeton = el.jeton = {}; trace(20);
+  if (!calme()) requestAnimationFrame(function f(ms) { if (!el.isConnected || el.jeton !== jeton) return; trace(ms / 95); requestAnimationFrame(f); });
+}
 function animeHeros() {
-  document.querySelectorAll('canvas[data-heros]:not([data-actif])').forEach(c => {
-    c.dataset.actif = 1; const x = c.getContext('2d'), r = +c.dataset.heros, j = +c.dataset.joie, fixe = calme(); let t = 0, av = 0;
-    (function f(ms) { if (!c.isConnected) return; if (ms - av >= 90) { av = ms; t++; x.setTransform(FIN, 0, 0, FIN, 0, 0); x.clearRect(0, 0, HAW, HAH); dessineHeros(x, r, HAW / 2, HAH - 14, fixe ? 1 : t, !fixe && j && t % 24 < 8 ? Math.round(5 * Math.sin(t % 8 / 8 * Math.PI)) : 0); } if (!fixe || !plan[r]) requestAnimationFrame(f); })(100);
-  });
+  document.querySelectorAll('[data-heros]:not([data-actif])').forEach(e => { e.dataset.actif = 1; animeAura(e, +e.dataset.heros, HAW, HAH, HAH - 14, Math.min(3, Math.max(1, Math.round(e.offsetHeight * (devicePixelRatio || 1) / HAH)))); });
 }

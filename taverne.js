@@ -1,12 +1,11 @@
 'use strict';
-/* La taverne de l'accueil : décor fixe dessiné une fois, puis petites animations à 10 images par seconde. */
+/* La taverne de l'accueil : décor fixe dessiné une fois, puis petites animations à la fréquence de l'écran. Le temps se compte en battements de 95 ms. */
 const Taverne = (() => {
   const PAS_Y = 40, HAUT_ETAGERE = 40, BAS = 100;
-  let COLS = 6, PAS_X = 32, cv, cx, fond, L, H, E, rangees, page = 0, liste = [], rg = 0, prog = 0, tour = 0, dernier = 0, saut = {}, joie = 0, boule = null, particules = [], cleFond = '';
+  let COLS = 6, PAS_X = 32, cv, cx, fond, L, H, E, rangees, page = 0, liste = [], rg = 0, prog = 0, tour = 0, dernier = 0, saut = {}, boule = null, particules = [], cleFond = '';
   const alea = (a, b) => a + Math.random() * (b - a);
 
-  let hv, hx, hk, HL, HH;
-  auChargement = r => { if (cv && cv.isConnected && r === rg && calme()) image(tour); };
+  let hv;
   function mesure() {
     const b = cv.parentElement.getBoundingClientRect(), dpr = devicePixelRatio || 1;
 // taille d'un pixel, en pixels écran entiers pour rester net ; sur grand écran, c'est la hauteur qui limite
@@ -14,7 +13,8 @@ const Taverne = (() => {
     E = k / dpr; L = Math.ceil(b.width / E); H = Math.ceil(b.height / E);
     COLS = Math.max(6, Math.min(11, Math.floor((L - 15) / 32))); PAS_X = Math.min(38, Math.floor((L - 15) / COLS)); cv.width = L; cv.height = H; cv.style.width = L * E + 'px'; cv.style.height = H * E + 'px';
     // le héros a son propre calque, au grain de l'écran : il reste détaillé dans un décor en gros pixels
-    HL = 176; HH = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros-vue'); hv.width = HL * k; hv.height = HH * k; hx = hv.getContext('2d'); hk = k; hv.style.cssText = `left:${((L >> 1) - HL / 2) * E}px;top:${(H - HH) * E}px;width:${HL * E}px;height:${HH * E}px`;
+const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros-vue');
+    hv.style.cssText = `left:${((L >> 1) - w / 2) * E}px;top:${(H - h) * E}px;width:${w * E}px;height:${h * E}px`; hv.innerHTML = calquesHeros(rg, w, h, h - 11); animeAura(hv, rg, w, h, h - 11, Math.min(k, 3));
     rangees = Math.max(1, Math.min(4, Math.floor((H - HAUT_ETAGERE - BAS) / PAS_Y)));
   }
   const pages = () => Math.ceil(liste.length / (rangees * COLS));
@@ -80,41 +80,39 @@ const Taverne = (() => {
     o.x.fillStyle = g; o.x.fillRect(0, 0, L, H);
   }
 
-  function image(t) {
+  let braise = 0;
+  function image(t, dt = 0) { // dt : battements écoulés depuis l'image précédente
     const o = crayon(cv); cx.clearRect(0, 0, L, H); cx.drawImage(fond, 0, 0);
     // trophées
     const de = page * parPage();
     liste.slice(de, de + parPage()).forEach((x, i) => {
       const { x: a, y } = place(i), n = saut[x.id];
       let dy = 0, dx = 0;
-      if (n != null) { const f = t - n; if (f > 9) delete saut[x.id]; else if (x.ok) dy = -Math.round(8 * Math.abs(Math.sin(f / 9 * Math.PI * 2)) * (1 - f / 12)); else dx = f < 6 ? (f % 2 ? 1 : -1) : 0; }
-      cx.drawImage(imageTrophee(x, x.ok), a + dx, y + dy);
+      if (n != null) { const f = t - n; if (f > 9) delete saut[x.id]; else if (x.ok) dy = -8 * Math.abs(Math.sin(f / 9 * Math.PI * 2)) * (1 - f / 12); else dx = f < 6 ? 2 * Math.sin(f * 3) : 0; }
+      cx.drawImage(imageTrophee(x, x.ok), Math.round(a + dx), Math.round(y + dy));
       if (boule === x.id) { o.r(a, y + 33, TW, 1, '#fff3b0'); }
       // reflet qui passe de temps en temps, plus souvent sur ceux du jour
-      if (x.ok && (t + i * 13) % (x.neuf ? 18 : 90) < 5) { const f = (t + i * 13) % (x.neuf ? 18 : 90), sx = a + 19, sy = y + 6; o.p(sx, sy, '#fff'); if (f > 0 && f < 4) { o.r(sx - 1, sy, 3, 1, '#fff'); o.r(sx, sy - 1, 1, 3, '#fff'); } if (f === 2) { o.r(sx - 2, sy, 5, 1, '#fff'); o.r(sx, sy - 2, 1, 5, '#fff'); } }
+      if (x.ok && (t + i * 13) % (x.neuf ? 18 : 90) < 5) { const f = Math.floor((t + i * 13) % (x.neuf ? 18 : 90)), sx = a + 19, sy = y + 6; o.p(sx, sy, '#fff'); if (f > 0 && f < 4) { o.r(sx - 1, sy, 3, 1, '#fff'); o.r(sx, sy - 1, 1, 3, '#fff'); } if (f === 2) { o.r(sx - 2, sy, 5, 1, '#fff'); o.r(sx, sy - 2, 1, 5, '#fff'); } }
     });
     feu(o, t);
     // vapeur du bol
     for (let i = 0; i < 3; i++) { const f = (t + i * 9) % 27; cx.globalAlpha = .75 * (1 - f / 27); o.r(L - 55 + i * 4 + Math.round(Math.sin((t + i * 5) / 4) * 1.5), H - 73 - (f >> 1), 2, 3, '#fff'); } cx.globalAlpha = 1;
-    // héros, aura et saut de joie
-    hx.setTransform(hk, 0, 0, hk, 0, 0); hx.clearRect(0, 0, HL, HH);
-    dessineHeros(hx, rg, HL / 2, HH - 11, t, t < joie ? 1 + Math.round(10 * Math.abs(Math.sin((joie - t) / 14 * Math.PI * 2))) : 0);
     cx.drawImage(imageChat(t % 18 < 9 ? 0 : 1), 5, H - 32);
     { const z = t % 44; if (z < 27) { const a = 24 + (z >> 3), b = H - 36 - (z >> 1); cx.globalAlpha = 1 - z / 30; o.r(a, b, 4, 1, '#fff'); o.p(a + 2, b + 1, '#fff'); o.p(a + 1, b + 2, '#fff'); o.r(a, b + 3, 4, 1, '#fff'); cx.globalAlpha = 1; } }
     // poussière dans la lumière, braises et étincelles
     for (let i = 0; i < 10; i++) { cx.globalAlpha = .35 + .35 * Math.sin(t / 9 + i * 2); o.p(((i * 47 + t / 5) % L) | 0, (30 + (i * 53 + Math.sin(t / 15 + i) * 6 + t / 11) % (H - 70)) | 0, '#fff'); } cx.globalAlpha = 1;
-    if (t % 5 === 0) particules.push({ x: alea(30, 46), y: H - 52, a: alea(-.4, .4), b: -alea(.9, 1.6), n: 14, c: '#f9b248' });
-    particules = particules.filter(p => p.n-- > 0); for (const p of particules) { p.x += p.a; p.y += p.b; if (p.g) p.b += p.g; o.r(p.x | 0, p.y | 0, p.t || 1, p.t || 1, p.c); }
+    braise += dt; if (braise > 5) { braise = 0; particules.push({ x: alea(30, 46), y: H - 52, a: alea(-.4, .4), b: -alea(.9, 1.6), n: 14, c: '#f9b248' }); }
+    particules = particules.filter(p => (p.n -= dt) > 0); for (const p of particules) { p.x += p.a * dt; p.y += p.b * dt; if (p.g) p.b += p.g * dt; o.r(p.x | 0, p.y | 0, p.t || 1, p.t || 1, p.c); }
   }
   function etincelles(x, y) { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; particules.push({ x, y, a: Math.cos(a) * alea(1.2, 2.8), b: Math.sin(a) * alea(1.2, 2.8) - .7, g: .2, n: 10 + i % 4, t: 1 + i % 3, c: ['#fff', '#ffe58a', '#f4bf45', '#f0883a'][i % 4] }); } }
 
   /* Une seule boucle à la fois : chaque montage du décor remplace la précédente. */
   let actif = 0;
   function lance() {
-    const moi = ++actif;
+    const moi = ++actif; dernier = 0;
     requestAnimationFrame(function f(ms) {
       if (moi !== actif || !cv.isConnected || document.hidden) return;
-      if (ms - dernier >= 95) { dernier = ms; image(++tour); }
+      const dt = dernier ? Math.min(3, (ms - dernier) / 95) : 0; dernier = ms; tour += dt; image(tour, dt);
       requestAnimationFrame(f);
     });
   }
@@ -141,6 +139,6 @@ const Taverne = (() => {
       return { x: (x + TW / 2) * E, haut: y * E, bas: (y + 38) * E, dessous: Math.floor(i / COLS) < rangees / 2 };
     },
     lache() { boule = null; if (cv && calme()) image(tour); },
-    joie() { joie = tour + 14; etincelles(L / 2, H - 60); return { x: L / 2 * E, haut: (H - 100) * E }; },
+    joie() { if (!calme()) hv.querySelector('.corps').animate([0, -10, 0, -6, 0].map((y, i) => ({ transform: `translateY(${y * E}px)`, easing: i % 2 ? 'ease-in' : 'ease-out' })), { duration: 1000, composite: 'add' }); etincelles(L / 2, H - 60); return { x: L / 2 * E, haut: (H - 100) * E }; },
   };
 })();

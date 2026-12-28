@@ -95,7 +95,7 @@ function vueHeros() {
   const p = progression(S), r = rang(S), P = S.profile, nx = RANGS[r + 1], n = niveau(xpTotal(S)), e = estimation(S);
   const pl = planDu(S, auj()), d = S.days[auj()], fait = d && d.act, type = fait ? d.act.type : pl.type;
   const seuilKg = nx && P.startWeight - (P.startWeight - P.goal) * nx.seuil;
-  return `<div class="decor"><canvas class="px" id="taverne" role="img" aria-label="Taverne, ton héros au rang ${RANGS[r].nom}"></canvas><canvas id="heros-vue"></canvas><div class="zones"></div><div class="bulle" id="bulle" role="status" hidden></div>
+  return `<div class="decor"><canvas class="px" id="taverne" role="img" aria-label="Taverne, ton héros au rang ${RANGS[r].nom}"></canvas><div id="heros-vue" class="heros"></div><div class="zones"></div><div class="bulle" id="bulle" role="status" hidden></div>
     <div class="surdecor"><div class="plaque"><h1>${esc(P.name)}</h1><p>${RANGS[r].nom}, niveau ${n.n}</p>${barre('xp' + n.n, n.xp / n.cout, 'xp')}</div>
       <button class="pastille" data-a="onglet" data-v="succes" aria-label="Niveau et succès">${ico('coupe')}</button><button class="pastille" data-a="reglages" aria-label="Réglages">${ico('regle')}</button></div></div>
   <div class="bas"><div class="ligne"><div class="poids"><span class="nb" data-n="${poidsActuel(S)}">${kg(poidsActuel(S))}</span><span class="doux">kg</span></div><div style="text-align:right"><span class="doux petit">Objectif</span><br><strong>${kg(P.goal)} kg</strong></div></div>

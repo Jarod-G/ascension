@@ -241,3 +241,12 @@ dialog{max-width:480px;margin:auto;border-radius:20px;padding:26px}
 .btn:hover,.jeton:hover,.serie:hover,.pastille:hover{filter:brightness(1.04)}
 }
 #heros-vue{position:absolute;pointer-events:none}
+/* héros : il s'étire doucement depuis les pieds, comme un squash & stretch de Godot */
+.heros{position:relative}.heros canvas,.corps{position:absolute;inset:0;width:100%;height:100%}
+.corps img{position:absolute;max-width:none;animation:respire 2.8s ease-in-out infinite;will-change:transform;-webkit-user-select:none;user-select:none}
+.corps.vole{top:-4.5%;animation:vole 4.2s ease-in-out infinite;will-change:transform}
+.joie .corps:not(.vole){animation:saute 2.6s ease-out infinite}
+@keyframes respire{0%,100%{transform:scale(1,1)}50%{transform:scale(.988,1.026)}}
+@keyframes vole{0%,100%{transform:translateY(1.4%)}50%{transform:translateY(-1.4%)}}
+@keyframes saute{0%,30%,100%{transform:translateY(0)}14%{transform:translateY(-4%)}}
+@media (prefers-reduced-motion:reduce){.corps,.corps img{animation:none!important}}
