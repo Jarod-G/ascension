@@ -167,26 +167,60 @@ function pix(nom, h = 32) {
 }
 const PIX_ACT = { muscu: 'haltere', velo: 'velo', marche: 'botte', repos: 'lune' };
 /* Héros vivant, en trois calques : aura arrière, héros, aura avant.
-   Le héros respire par une animation CSS (étirement depuis les pieds), donc à la fréquence de l'écran ; seule l'aura est redessinée. */
-const HAW = 146, HAH = 172;
+   Respiration : jambes immobiles, le torse se gonfle, épaules et tête montent un peu. Calculée par la carte graphique, à la fréquence de l'écran. */
+const HAW = 146, HAH = 172, BORD = 6; // BORD : marge autour de l'image, en pixels de l'image
 const calquesHeros = (r, w, h, sol) => {
   const i = HEROS[r], pc = (a, b) => (a / b * 100).toFixed(3) + '%';
-  return `<canvas></canvas><span class="corps${r === 5 ? ' vole' : ''}"><img src="${i.img}" alt="" draggable="false" style="left:${pc(w / 2 - i.ax * ECH, w)};top:${pc(sol + 1 - i.sol * ECH, h)};width:${pc(i.w * ECH, w)};height:${pc(i.h * ECH, h)};transform-origin:${pc(i.ax, i.w)} ${pc(i.sol, i.h)}"></span><canvas></canvas>`;
+  return `<canvas></canvas><span class="corps${r === 5 ? ' vole' : ''}"><canvas style="left:${pc(w / 2 - (i.ax + BORD) * ECH, w)};top:${pc(sol + 1 - (i.sol + BORD) * ECH, h)};width:${pc((i.w + 2 * BORD) * ECH, w)};height:${pc((i.h + 2 * BORD) * ECH, h)}"></canvas></span><canvas></canvas>`;
 };
-const canvasHeros = (r, h, joie = 0) => `<div class="heros${joie ? ' joie' : ''}" data-heros="${r}" style="height:${h}px;width:${h * HAW / HAH}px" role="img" aria-label="Ton héros, rang ${RANGS[r].nom}">${calquesHeros(r, HAW, HAH, HAH - 14)}</div>`;
+/* Souffle entre 0 et 1 : inspiration de 1,5 s, expiration plus lente, courte pause. */
+function souffle(ms) {
+  const t = ms / 1000 % 4, d = u => u * u * (3 - 2 * u);
+  return t < 1.5 ? d(t / 1.5) : t < 3.5 ? 1 - d((t - 1.5) / 2) : 0;
+}
+/* Prépare le dessin du héros r dans c et renvoie une fonction (souffle du torse, souffle de la tête) => dessin. */
+function corps(c, r, k, pret) {
+  const h = HEROS[r], W = h.w + 2 * BORD, H = h.h + 2 * BORD, q = Math.max(1, ECH * k), im = new Image();
+  c.width = Math.round(W * q); c.height = Math.round(H * q);
+  const g = c.getContext('webgl', { antialias: false, depth: false, preserveDrawingBuffer: true });
+  let dessine = () => {};
+  im.onload = () => {
+    if (!g) { c.getContext('2d').drawImage(im, BORD * q, BORD * q, h.w * q, h.h * q); return; } // sans WebGL : héros immobile
+    const nuance = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; }, p = g.createProgram();
+    g.attachShader(p, nuance(g.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x,-a.y)*.5+.5;gl_Position=vec4(a,0.,1.);}'));
+    g.attachShader(p, nuance(g.FRAGMENT_SHADER, `precision highp float;varying vec2 v;uniform sampler2D i;uniform vec2 t,o,b;uniform float e;
+void main(){
+  vec2 p=v*(t+${2 * BORD}.)-${BORD}.;float y=(o.y-p.y)/e;            // hauteur au-dessus du sol
+  float m=smoothstep(128.,186.,y),n=smoothstep(186.,204.,y);         // du bassin aux épaules, puis la tête
+  p.y+=e*3.4*m*mix(b.x,b.y,n);
+  float d=p.x-o.x,z=(y-166.)/24.,l=48.*e;p.x-=b.x*.034*exp(-z*z)*d/(1.+abs(d)/l);
+  vec2 u=p/t;vec2 s=step(vec2(0.),u)*step(u,vec2(1.));gl_FragColor=texture2D(i,u)*s.x*s.y;
+}`));
+    g.linkProgram(p); g.useProgram(p);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im);
+    for (const f of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, f, g.LINEAR); for (const f of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, f, g.CLAMP_TO_EDGE);
+    const U = n => g.getUniformLocation(p, n), B = U('b'); g.uniform2f(U('t'), h.w, h.h); g.uniform2f(U('o'), h.ax, h.sol); g.uniform1f(U('e'), [1, 1, 1, 1.12, 1.14, 1.11][r]);
+    g.viewport(0, 0, c.width, c.height);
+    dessine = (torse, tete) => { g.uniform2f(B, torse, tete); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }; pret();
+  };
+  im.src = h.img;
+  return { dessine: (a, b) => dessine(a, b), libere: () => { const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
+}
+const canvasHeros = (r, h) => `<div class="heros" data-heros="${r}" style="height:${h}px;width:${h * HAW / HAH}px" role="img" aria-label="Ton héros, rang ${RANGS[r].nom}">${calquesHeros(r, HAW, HAH, HAH - 14)}</div>`;
 const calme = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* Anime l'aura d'un héros tant qu'il est affiché. k : pixels d'écran par unité. */
-function animeAura(el, r, w, h, sol, k) {
-  const [ar, av] = [...el.querySelectorAll('canvas')].map(c => { c.width = Math.round(w * k); c.height = Math.round(h * k); return c.getContext('2d'); });
+/* Anime le héros et son aura tant qu'il est affiché. k : pixels d'écran par unité. */
+function animeVie(el, r, w, h, sol, k) {
+  const [ar, av] = [...el.querySelectorAll(':scope > canvas')].map(c => { c.width = Math.round(w * k); c.height = Math.round(h * k); return c.getContext('2d'); });
   const trace = t => {
     for (const x of [ar, av]) { x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); }
     aura(ar, r, w / 2, sol, t, false, k);
     ar.globalAlpha = .28; ar.fillStyle = '#3a224a'; for (let j = -2; j < 3; j++) { const l = Math.round(21 * Math.sqrt(1 - j * j / 9)); ar.fillRect(w / 2 - l, sol + j, l * 2, 1); } ar.globalAlpha = 1;
     aura(av, r, w / 2, sol, t, true, k);
   };
-  const jeton = el.jeton = {}; trace(20);
-  if (!calme()) requestAnimationFrame(function f(ms) { if (!el.isConnected || el.jeton !== jeton) return; trace(ms / 95); requestAnimationFrame(f); });
+  const jeton = el.jeton = {}, moi = corps(el.querySelector('.corps canvas'), r, k, () => moi.dessine(0, 0)); trace(20);
+  if (!calme()) requestAnimationFrame(function f(ms) { if (!el.isConnected || el.jeton !== jeton) { moi.libere(); return; } moi.dessine(souffle(ms), souffle(ms - 140)); trace(ms / 95); requestAnimationFrame(f); });
 }
 function animeHeros() {
-  document.querySelectorAll('[data-heros]:not([data-actif])').forEach(e => { e.dataset.actif = 1; animeAura(e, +e.dataset.heros, HAW, HAH, HAH - 14, Math.min(3, Math.max(1, Math.round(e.offsetHeight * (devicePixelRatio || 1) / HAH)))); });
+  document.querySelectorAll('[data-heros]:not([data-actif])').forEach(e => { e.dataset.actif = 1; animeVie(e, +e.dataset.heros, HAW, HAH, HAH - 14, Math.min(3, Math.max(1, Math.round(e.offsetHeight * (devicePixelRatio || 1) / HAH)))); });
 }

@@ -1,5 +1,5 @@
 /* Le site s'ouvre aussi hors ligne : réseau d'abord, copie locale sinon. config.json et Supabase ne sont jamais mis en cache. */
-const CACHE = 'ascension-2';
+const CACHE = 'ascension-3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

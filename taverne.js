@@ -14,7 +14,7 @@ const Taverne = (() => {
     COLS = Math.max(6, Math.min(11, Math.floor((L - 15) / 32))); PAS_X = Math.min(38, Math.floor((L - 15) / COLS)); cv.width = L; cv.height = H; cv.style.width = L * E + 'px'; cv.style.height = H * E + 'px';
     // le héros a son propre calque, au grain de l'écran : il reste détaillé dans un décor en gros pixels
 const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros-vue');
-    hv.style.cssText = `left:${((L >> 1) - w / 2) * E}px;top:${(H - h) * E}px;width:${w * E}px;height:${h * E}px`; hv.innerHTML = calquesHeros(rg, w, h, h - 11); animeAura(hv, rg, w, h, h - 11, Math.min(k, 3));
+    hv.style.cssText = `left:${((L >> 1) - w / 2) * E}px;top:${(H - h) * E}px;width:${w * E}px;height:${h * E}px`; hv.innerHTML = calquesHeros(rg, w, h, h - 11); animeVie(hv, rg, w, h, h - 11, Math.min(k, 3));
     rangees = Math.max(1, Math.min(4, Math.floor((H - HAUT_ETAGERE - BAS) / PAS_Y)));
   }
   const pages = () => Math.ceil(liste.length / (rangees * COLS));
@@ -139,6 +139,6 @@ const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros
       return { x: (x + TW / 2) * E, haut: y * E, bas: (y + 38) * E, dessous: Math.floor(i / COLS) < rangees / 2 };
     },
     lache() { boule = null; if (cv && calme()) image(tour); },
-    joie() { if (!calme()) hv.querySelector('.corps').animate([0, -10, 0, -6, 0].map((y, i) => ({ transform: `translateY(${y * E}px)`, easing: i % 2 ? 'ease-in' : 'ease-out' })), { duration: 1000, composite: 'add' }); etincelles(L / 2, H - 60); return { x: L / 2 * E, haut: (H - 100) * E }; },
+    joie() { etincelles(L / 2, H - 60); return { x: L / 2 * E, haut: (H - 100) * E }; },
   };
 })();

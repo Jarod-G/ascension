@@ -68,7 +68,7 @@ function fete() {
   if (!f) { e.hidden = true; e.innerHTML = ''; return; }
   const c = f.t === 'niveau' ? `<div class="grand">${f.n}</div><p>Niveau supérieur</p><h1>Niveau ${f.n}</h1>`
     : f.t === 'succes' ? `<img class="px gros" src="${srcTrophee(f.a)}" alt=""><p>Nouveau trophée</p><h1>${f.a.nom}</h1><p>${f.a.txt}</p><p class="petit doux">Il t’attend sur l’étagère de la taverne.</p>`
-    : `${canvasHeros(f.r, 300, 1)}<p>Nouveau rang</p><h1>${RANGS[f.r].nom}</h1><p>${RANGS[f.r].gain}</p>`;
+    : `${canvasHeros(f.r, 300)}<p>Nouveau rang</p><h1>${RANGS[f.r].nom}</h1><p>${RANGS[f.r].gain}</p>`;
   const cs = ['#d9503f', '#f4bf45', '#4a90d9', '#5cb56a', '#fff6e0'];
   let ec = '<div class="rayons"></div>';
   for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, d = 120 + (i * 37 % 150); ec += `<i class="eclat" style="--x:${Math.cos(a) * d | 0}px;--y:${Math.sin(a) * d | 0}px;background:${cs[i % 5]};animation-delay:${i % 4 * 60}ms"></i>`; }
@@ -145,7 +145,7 @@ function vueQuete() {
   const pl = planDu(S, jour), d = S.days[jour] || {}, type = d.act ? d.act.type : d.choix || pl.type, c = consigne(type, jour);
   let corps;
   if (d.act) {
-    corps = `<div class="carte fait-carte">${canvasHeros(rang(S), 172, 1)}<h2>${ACTIVITES[type].nom} : fait</h2><p class="doux">${d.act.min && !so0(d) ? duree(d.act.min) + ', ' : ''}+${ACTIVITES[type].xp} XP</p><button class="lien" data-a="annuler">Annuler</button></div>`;
+    corps = `<div class="carte fait-carte">${canvasHeros(rang(S), 172)}<h2>${ACTIVITES[type].nom} : fait</h2><p class="doux">${d.act.min && !so0(d) ? duree(d.act.min) + ', ' : ''}+${ACTIVITES[type].xp} XP</p><button class="lien" data-a="annuler">Annuler</button></div>`;
   } else if (type === 'muscu') {
     const sets = d.sets || {};
     const finis = EXERCICES.map(e => Array.from({ length: c.series }, (_, i) => (sets[e.id] || [])[i]).every(Boolean));
