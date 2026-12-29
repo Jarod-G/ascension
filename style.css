@@ -247,3 +247,8 @@ dialog{max-width:480px;margin:auto;border-radius:20px;padding:26px}
 .corps.vole{top:-4.5%;animation:vole 6s ease-in-out infinite;will-change:transform}
 @keyframes vole{0%,100%{transform:translateY(.8%)}50%{transform:translateY(-.8%)}}
 @media (prefers-reduced-motion:reduce){.corps{animation:none!important}}
+/* trophée : objet posé sur son socle */
+.tro{display:inline-block;position:relative;aspect-ratio:26/34;width:46px;flex:none}.tro img{position:absolute;width:96%!important;left:2%;top:0}.tro img:first-child{width:70%!important;left:15%;top:70%}
+.tro.off img{filter:brightness(0) invert(24%) sepia(40%) saturate(900%) hue-rotate(345deg);opacity:.24!important}
+.grille .tro{align-self:center}
+#fete .gros.tro{height:190px;width:auto;animation:none}

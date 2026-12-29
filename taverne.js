@@ -1,20 +1,20 @@
 'use strict';
 /* La taverne de l'accueil : décor fixe dessiné une fois, puis petites animations à la fréquence de l'écran. Le temps se compte en battements de 95 ms. */
 const Taverne = (() => {
-  const PAS_Y = 40, HAUT_ETAGERE = 40, BAS = 100;
+  const PAS_Y = 40, HAUT_ETAGERE = 47, BAS = 100;
   let COLS = 6, PAS_X = 32, cv, cx, fond, L, H, E, rangees, page = 0, liste = [], rg = 0, prog = 0, tour = 0, dernier = 0, saut = {}, boule = null, particules = [], cleFond = '';
   const alea = (a, b) => a + Math.random() * (b - a);
 
-  let hv;
+  let hv, kd = 1;
   function mesure() {
     const b = cv.parentElement.getBoundingClientRect(), dpr = devicePixelRatio || 1;
 // taille d'un pixel, en pixels écran entiers pour rester net ; sur grand écran, c'est la hauteur qui limite
     const k = Math.max(1, Math.min(Math.round(b.width * dpr / 208), b.width > 620 ? Math.floor(b.height * dpr / 262) : 99));
     E = k / dpr; L = Math.ceil(b.width / E); H = Math.ceil(b.height / E);
-    COLS = Math.max(6, Math.min(11, Math.floor((L - 15) / 32))); PAS_X = Math.min(38, Math.floor((L - 15) / COLS)); cv.width = L; cv.height = H; cv.style.width = L * E + 'px'; cv.style.height = H * E + 'px';
+    COLS = Math.max(6, Math.min(11, Math.floor((L - 15) / 32))); PAS_X = Math.min(38, Math.floor((L - 15) / COLS)); cv.width = L * k; cv.height = H * k; kd = k; cv.style.width = L * E + 'px'; cv.style.height = H * E + 'px';
     // le héros a son propre calque, au grain de l'écran : il reste détaillé dans un décor en gros pixels
 const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros-vue');
-    hv.style.cssText = `left:${((L >> 1) - w / 2) * E}px;top:${(H - h) * E}px;width:${w * E}px;height:${h * E}px`; hv.innerHTML = calquesHeros(rg, w, h, h - 11); animeVie(hv, rg, w, h, h - 11, Math.min(k, 3));
+    hv.style.cssText = `left:${((L >> 1) - w / 2) * E}px;top:${(H - h) * E}px;width:${w * E}px;height:${h * E}px`; hv.innerHTML = calquesHeros(rg, w, h, h - 11); animeVie(hv, rg, w, h, h - 11, k);
     rangees = Math.max(1, Math.min(4, Math.floor((H - HAUT_ETAGERE - BAS) / PAS_Y)));
   }
   const pages = () => Math.ceil(liste.length / (rangees * COLS));
@@ -80,16 +80,22 @@ const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros
     o.x.fillStyle = g; o.x.fillRect(0, 0, L, H);
   }
 
-  let braise = 0;
+  let braise = 0, vit = null, cleVit = '';
+  function pose(x, t, a, y) { const i = imageTrophee(t, t.ok); if (i) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(i, a, y, TW, TH); x.imageSmoothingEnabled = false; } return !!i; }
+  function vitrine(vus) {
+    const c = [cleFond, kd, page, vus.map(x => x.id + x.ok + (saut[x.id] != null))].join(); if (c === cleVit) return;
+    vit = toile(cv.width, cv.height); const x = vit.getContext('2d'); x.setTransform(kd, 0, 0, kd, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(fond, 0, 0);
+    let pret = true; vus.forEach((t, i) => { const { x: a, y } = place(i); if (saut[t.id] == null && !pose(x, t, a, y)) pret = false; }); cleVit = pret ? c : '';
+  }
   function image(t, dt = 0) { // dt : battements écoulés depuis l'image précédente
-    const o = crayon(cv); cx.clearRect(0, 0, L, H); cx.drawImage(fond, 0, 0);
-    // trophées
-    const de = page * parPage();
-    liste.slice(de, de + parPage()).forEach((x, i) => {
+    const o = crayon(cv); cx.setTransform(kd, 0, 0, kd, 0, 0); cx.imageSmoothingEnabled = false;
+    // trophées : ceux qui ne bougent pas sont dessinés une seule fois, avec le décor
+    const de = page * parPage(), vus = liste.slice(de, de + parPage());
+    for (const x of vus) if (saut[x.id] != null && t - saut[x.id] > 9) delete saut[x.id];
+    vitrine(vus); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(vit, 0, 0); cx.setTransform(kd, 0, 0, kd, 0, 0);
+    vus.forEach((x, i) => {
       const { x: a, y } = place(i), n = saut[x.id];
-      let dy = 0, dx = 0;
-      if (n != null) { const f = t - n; if (f > 9) delete saut[x.id]; else if (x.ok) dy = -8 * Math.abs(Math.sin(f / 9 * Math.PI * 2)) * (1 - f / 12); else dx = f < 6 ? 2 * Math.sin(f * 3) : 0; }
-      cx.drawImage(imageTrophee(x, x.ok), Math.round(a + dx), Math.round(y + dy));
+      if (n != null) { const f = t - n; if (x.ok) pose(cx, x, a, y - 8 * Math.abs(Math.sin(f / 9 * Math.PI * 2)) * (1 - f / 12)); else pose(cx, x, a + (f < 6 ? 2 * Math.sin(f * 3) : 0), y); }
       if (boule === x.id) { o.r(a, y + 33, TW, 1, '#fff3b0'); }
       // reflet qui passe de temps en temps, plus souvent sur ceux du jour
       if (x.ok && (t + i * 13) % (x.neuf ? 18 : 90) < 5) { const f = Math.floor((t + i * 13) % (x.neuf ? 18 : 90)), sx = a + 19, sy = y + 6; o.p(sx, sy, '#fff'); if (f > 0 && f < 4) { o.r(sx - 1, sy, 3, 1, '#fff'); o.r(sx, sy - 1, 1, 3, '#fff'); } if (f === 2) { o.r(sx - 2, sy, 5, 1, '#fff'); o.r(sx, sy - 2, 1, 5, '#fff'); } }
@@ -127,7 +133,7 @@ const w = 176, h = Math.min(H, 190); hv = cv.parentElement.querySelector('#heros
     monte(canvas, trophees, rangHeros, progres) {
       cv = canvas; cx = cv.getContext('2d'); liste = trophees; rg = rangHeros; prog = progres; boule = null; particules = [];
       mesure(); page = Math.min(page, pages() - 1); const k = [L, H, prog.toFixed(2)].join(); if (k !== cleFond) { cleFond = k; fond = decor(L, H, prog); } zones(); image(tour);
-      if (!calme()) lance();
+      if (!calme()) lance(); else Promise.all([...Object.values(imIcones), ...imSocles].map(i => i.decode())).then(() => image(tour), () => {}); // animations coupées : on redessine quand les images sont prêtes
     },
     relance() { if (cv && cv.isConnected && !calme()) lance(); },
     page(d) { page = Math.max(0, Math.min(pages() - 1, page + d)); boule = null; zones(); image(tour); },

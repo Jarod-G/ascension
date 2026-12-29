@@ -29,7 +29,7 @@ function migrer(s) {
   // trophées : date de chacun, et ajout discret de ceux déjà mérités quand la liste s'agrandit
   const q = s.seen.quand = s.seen.quand || {}, ok = succes(s).filter(x => x.ok).map(x => x.id);
   Object.assign(q, datesSucces(s, ok.filter(id => !q[id])));
-  s.seen.ach = ok;
+  s.seen.ach = ok.sort(); // même ordre sur tous les appareils
   return s;
 }
 

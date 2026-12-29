@@ -46,6 +46,7 @@ function toast(t) {
   clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('vu'), 2600);
 }
 function sauver() {
+  S.seen.ach.sort(); // même ordre sur tous les appareils
   if (!N.save(JSON.stringify(S))) toast('Sauvegarde impossible : vérifie l’espace libre de l’appareil');
   Sync.bientot();
 }
@@ -67,7 +68,7 @@ function fete() {
   const f = file.shift(), e = $('#fete');
   if (!f) { e.hidden = true; e.innerHTML = ''; return; }
   const c = f.t === 'niveau' ? `<div class="grand">${f.n}</div><p>Niveau supérieur</p><h1>Niveau ${f.n}</h1>`
-    : f.t === 'succes' ? `<img class="px gros" src="${srcTrophee(f.a)}" alt=""><p>Nouveau trophée</p><h1>${f.a.nom}</h1><p>${f.a.txt}</p><p class="petit doux">Il t’attend sur l’étagère de la taverne.</p>`
+    : f.t === 'succes' ? `${vignette(f.a, true, 'gros')}<p>Nouveau trophée</p><h1>${f.a.nom}</h1><p>${f.a.txt}</p><p class="petit doux">Il t’attend sur l’étagère de la taverne.</p>`
     : `${canvasHeros(f.r, 300)}<p>Nouveau rang</p><h1>${RANGS[f.r].nom}</h1><p>${RANGS[f.r].gain}</p>`;
   const cs = ['#d9503f', '#f4bf45', '#4a90d9', '#5cb56a', '#fff6e0'];
   let ec = '<div class="rayons"></div>';
@@ -111,7 +112,7 @@ function vueSucces() {
   return `<header class="haut"><button class="rond" style="margin-left:-12px" data-a="onglet" data-v="heros" aria-label="Retour">${ico('g')}</button><h1 class="pousse">Trophées</h1><strong>${su.filter(x => x.ok).length} sur ${su.length}</strong></header>
   <div class="ligne petit"><span>Niveau ${n.n}</span><span class="doux">${n.xp} / ${n.cout} XP</span></div>${barre('xs' + n.n, n.xp / n.cout, 'xp')}
   ${segments('salle', seg.salle, SALLES)}
-  <div class="grille">${su.slice(k * 8, k * 8 + 8).map(x => `<div class="${x.ok ? 'ok' : ''}"><img class="px" src="${srcTrophee(x, x.ok)}" alt=""><h3>${x.nom}</h3><p class="petit doux">${x.txt}</p>${x.ok ? `<strong class="petit vert">${dateFr(S.seen.quand[x.id] || auj(), true)}</strong>` : `<strong class="petit">${avance(x)}</strong>`}</div>`).join('')}</div>`;
+  <div class="grille">${su.slice(k * 8, k * 8 + 8).map(x => `<div class="${x.ok ? 'ok' : ''}">${vignette(x, x.ok)}<h3>${x.nom}</h3><p class="petit doux">${x.txt}</p>${x.ok ? `<strong class="petit vert">${dateFr(S.seen.quand[x.id] || auj(), true)}</strong>` : `<strong class="petit">${avance(x)}</strong>`}</div>`).join('')}</div>`;
 }
 const avance = x => milliers2(x.val) + ' / ' + milliers2(x.cible) + (x.u || '');
 const milliers2 = n => n % 1 ? kg(n) : milliers(n);
@@ -270,7 +271,7 @@ function dessine(entre = true) {
   if (S && onglet === 'heros') { const q = S.seen.quand; Taverne.monte($('#taverne'), succes(S).map(x => ({ ...x, neuf: q[x.id] === auj() })), rang(S), progression(S)); }
   animeHeros();
   $('#nav').hidden = !S;
-  if (S) $('#nav').innerHTML = [['heros', 'Héros'], ['quete', 'Quête'], ['repas', 'Repas'], ['poids', 'Poids']].map(([k, t]) => `<button data-a="onglet" data-v="${k}" class="${k === onglet ? 'sel' : ''}" ${k === onglet ? 'aria-current="page"' : ''}>${pix({ heros: 'heaume', quete: 'epee', repas: 'poulet', poids: 'balance' }[k], 32)}${t}</button>`).join('');
+  if (S) $('#nav').innerHTML = [['heros', 'Héros'], ['quete', 'Quête'], ['repas', 'Repas'], ['poids', 'Poids']].map(([k, t]) => `<button data-a="onglet" data-v="${k}" class="${k === onglet ? 'sel' : ''}" ${k === onglet ? 'aria-current="page"' : ''}>${pix({ heros: 'heaume', quete: 'epee', repas: 'poulet', poids: 'balance' }[k], 38)}${t}</button>`).join('');
   v.querySelectorAll('[data-b]').forEach(b => {
     b.style.width = (avant[b.dataset.b] || 0) + '%'; b.offsetWidth; b.style.width = b.dataset.p + '%'; avant[b.dataset.b] = b.dataset.p;
   });
