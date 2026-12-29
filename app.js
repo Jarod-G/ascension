@@ -249,6 +249,7 @@ function vueReglages() {
     : n.health === 'off' ? `<div class="carte"><p>1. Dans Strava : onglet profil, roue dentée, gestion des applis et appareils, puis Health Connect.<br>2. Ici, autorise la lecture de l’exercice, de la distance et du dénivelé.</p><div class="pile"><button class="btn" data-a="relier">Relier à Health Connect</button></div></div>`
     : `<p class="doux" style="margin-top:8px">${Sync.web ? 'Les sorties lues par ton téléphone arrivent ici avec la synchronisation.' : 'La lecture automatique demande Android 14 ou plus.'}</p>`}<div class="pile"><button class="btn sec" data-a="fichierSortie">Importer une sortie (.fit ou .gpx)</button></div></section>
   <section><h2>Planning</h2>${pl.map((x, i) => `<div class="planl"><span>${JOURS[i]}</span><select data-c="planType" data-i="${i}" aria-label="Activité du ${JOURS[i]}">${Object.entries(ACTIVITES).map(([k, a]) => `<option value="${k}" ${k === x.type ? 'selected' : ''}>${a.nom}</option>`).join('')}</select><input type="time" data-c="planTime" data-i="${i}" aria-label="Heure du ${JOURS[i]}" value="${x.time}" ${x.type === 'repos' ? 'disabled style="opacity:.35"' : ''}></div>`).join('')}</section>
+  <section><h2>Affichage</h2><div class="carte">${inter('anims', !calme(), 'Animations')}</div></section>
   <section><h2>Profil et objectifs</h2><p style="margin-top:8px">Objectif ${kg(P.goal)} kg pour le ${dateFr(P.goalDate, true)}.<br>${milliers(S.targets.kcal)} kcal et ${S.targets.prot} g de protéines par jour.</p><div class="pile"><button class="btn sec" data-a="profil">Modifier</button></div></section>
   <section id="donnees"><h2>Mes données</h2><p style="margin-top:6px">${S.lastExport ? 'Dernier export : ' + dateFr(S.lastExport, true) : 'Jamais exporté'}</p><p class="doux" style="margin-top:6px">Le fichier JSON contient tout. Garde-le ailleurs (Drive, mail) avant de désinstaller ou de changer d’appareil.</p><div class="pile"><button class="btn sec" data-a="exporter">Exporter mes données</button><button class="btn sec" data-a="importer">Importer un fichier</button></div></section>`;
 }
@@ -276,7 +277,7 @@ function dessine(entre = true) {
     b.style.width = (avant[b.dataset.b] || 0) + '%'; b.offsetWidth; b.style.width = b.dataset.p + '%'; avant[b.dataset.b] = b.dataset.p;
   });
   const nb = v.querySelector('[data-n]');
-  if (nb && affiche !== null && affiche !== +nb.dataset.n && !matchMedia('(prefers-reduced-motion:reduce)').matches) compte(nb, affiche, +nb.dataset.n);
+  if (nb && affiche !== null && affiche !== +nb.dataset.n && !calme()) compte(nb, affiche, +nb.dataset.n);
   if (nb) affiche = +nb.dataset.n;
   N.keepOn(!!S && onglet === 'quete' && jour === auj() && !!(S.days[jour] && S.days[jour].sets && !S.days[jour].act));
 }
@@ -353,7 +354,7 @@ function fermeBulle() { const e = $('#bulle'); bulleDe = null; if (e && !e.hidde
 /* Petits carrés qui jaillissent là où on vient de toucher. */
 let doigt = [0, 0];
 function jaillit(n = 12) {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  if (calme()) return;
   const d = document.createElement('div'); d.className = 'jaillit'; d.style.left = doigt[0] + 'px'; d.style.top = doigt[1] + 'px';
   d.innerHTML = Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 34 + i * 17 % 30; return `<i style="--x:${Math.cos(a) * r | 0}px;--y:${Math.sin(a) * r | 0}px;background:${['#f4bf45', '#5cb56a', '#fff6e0', '#d9503f'][i % 4]}"></i>`; }).join('');
   document.body.append(d); setTimeout(() => d.remove(), 700);
@@ -547,6 +548,7 @@ dlg.addEventListener('cancel', e => { if (Sync.etat() === 'choix') e.preventDefa
 dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && surOk) { e.preventDefault(); A.ok(); } });
 document.addEventListener('change', e => {
   const c = e.target.dataset.c, v = e.target.value; if (!c || !S) return;
+  if (c === 'anims') { reglerAnims(e.target.checked); return; }
   const R = S.rem;
   if (c === 'weigh' || c === 'act' || c === 'food' || c === 'backup') R[c].on = e.target.checked;
   else if (!v) return dessine(false);

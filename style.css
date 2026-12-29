@@ -121,7 +121,7 @@ nav .sel{color:var(--accent)}nav .sel svg{animation:pop .3s}
 .eclat{position:absolute;left:50%;top:38%;width:7px;height:7px;background:var(--or);animation:eclat 1.1s cubic-bezier(.1,.7,.3,1) both}
 @keyframes eclat{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--x),var(--y)) rotate(300deg);opacity:0}}
 .intro{padding-top:16px}
-@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.calme *,.calme *:before,.calme *:after{animation:none!important;transition:none!important}
 .planl input::-webkit-calendar-picker-indicator{display:none}
 
 /* accueil : tout sur un écran, sans défilement */
@@ -201,7 +201,6 @@ main.accueil.entre>*{animation:none}main.accueil.entre .bas{animation:monte .4s 
 .eclat{width:10px;height:10px}
 .jaillit{position:fixed;z-index:8;pointer-events:none}.jaillit i{position:absolute;width:8px;height:8px;margin:-4px;animation:eclat .6s cubic-bezier(.1,.7,.3,1) both}
 #toast{font-family:Jersey,sans-serif;font-weight:500;background:#3b2417}
-@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 /* Jersey est étroite : on la grossit un peu */
 h1{font-size:40px}h2{font-size:31px}h3,.titre{font-size:26px!important}h1,h2,h3{line-height:.95}
@@ -246,7 +245,6 @@ dialog{max-width:480px;margin:auto;border-radius:20px;padding:26px}
 .corps canvas{position:absolute}
 .corps.vole{top:-4.5%;animation:vole 6s ease-in-out infinite;will-change:transform}
 @keyframes vole{0%,100%{transform:translateY(.8%)}50%{transform:translateY(-.8%)}}
-@media (prefers-reduced-motion:reduce){.corps{animation:none!important}}
 /* trophée : objet posé sur son socle */
 .tro{display:inline-block;position:relative;aspect-ratio:26/34;width:46px;flex:none}.tro img{position:absolute;width:96%!important;left:2%;top:0}.tro img:first-child{width:70%!important;left:15%;top:70%}
 .tro.off img{filter:brightness(0) invert(24%) sepia(40%) saturate(900%) hue-rotate(345deg);opacity:.24!important}

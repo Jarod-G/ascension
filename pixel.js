@@ -53,6 +53,12 @@ class Calque { // grille de couleurs, sans lissage
   toile() { const c = toile(this.w, this.h), x = c.getContext('2d'), m = x.createImageData(this.w, this.h); this.d.forEach((v, i) => { if (v) { m.data.set(v, i * 4); m.data[i * 4 + 3] = 255; } }); x.putImageData(m, 0, 0); return c; }
 }
 
+/* Animations : réglage propre à chaque appareil (Réglages, Affichage), actif par défaut.
+   On ne suit pas le réglage du système : Windows le coupe souvent pour les performances, et tout restait figé. */
+const calme = () => document.documentElement.classList.contains('calme');
+function reglerAnims(on) { document.documentElement.classList.toggle('calme', !on); try { localStorage.setItem('ascension-anims', on ? '1' : '0'); } catch (e) { /* tant pis, réglage du jour */ } }
+try { if (localStorage.getItem('ascension-anims') === '0') document.documentElement.classList.add('calme'); } catch (e) { /* rien */ }
+
 /* ---------- Trophées et icônes ---------- */
 const TW = 26, TH = 34, FT = 6; // case d'un trophée, et finesse de son image
 const chargeImage = src => { const i = new Image(); i.src = src; return i; };
@@ -130,7 +136,12 @@ function corps(c, r, k, pret) {
   const g = c.getContext('webgl', { antialias: false, depth: false, preserveDrawingBuffer: true });
   let dessine = () => {};
   im.onload = () => {
-    if (!g) { c.getContext('2d').drawImage(im, BORD * q, BORD * q, h.w * q, h.h * q); return; } // sans WebGL : héros immobile
+const net = toile(Math.round(h.w * q), Math.round(h.h * q)), nx = net.getContext('2d'); nx.imageSmoothingQuality = 'high'; nx.drawImage(im, 0, 0, net.width, net.height); // réduit une fois, proprement, à la taille affichée
+    if (!g) { // sans carte graphique : jambes fixes, torse étiré, tête qui suit
+      const x = c.getContext('2d'), m = BORD * q, w = net.width, ep = Math.round((h.sol - 186 * h.e) * q), ha = Math.round((h.sol - 128 * h.e) * q), bas = net.height;
+      dessine = b => { const l = 3.4 * h.e * q * b; x.clearRect(0, 0, c.width, c.height); x.drawImage(net, 0, ha - 1, w, bas - ha + 1, m, m + ha - 1, w, bas - ha + 1); x.drawImage(net, 0, ep, w, ha - ep, m, m + ep - l, w, ha - ep + l); x.drawImage(net, 0, 0, w, ep + 1, m, m - l, w, ep + 1); };
+      pret(); return;
+    }
     const nuance = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; }, p = g.createProgram();
     g.attachShader(p, nuance(g.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x,-a.y)*.5+.5;gl_Position=vec4(a,0.,1.);}'));
     g.attachShader(p, nuance(g.FRAGMENT_SHADER, `precision highp float;varying vec2 v;uniform sampler2D i;uniform vec2 t,o,b;uniform float e;
@@ -143,7 +154,6 @@ void main(){
 }`));
     g.linkProgram(p); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
-    const net = toile(Math.round(h.w * q), Math.round(h.h * q)), nx = net.getContext('2d'); nx.imageSmoothingQuality = 'high'; nx.drawImage(im, 0, 0, net.width, net.height); // réduit une fois, proprement, à la taille affichée
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, net);
     for (const f of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, f, g.LINEAR); for (const f of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, f, g.CLAMP_TO_EDGE);
     const U = n => g.getUniformLocation(p, n), B = U('b'); g.uniform2f(U('t'), h.w, h.h); g.uniform2f(U('o'), h.ax, h.sol); g.uniform1f(U('e'), h.e);
@@ -154,7 +164,6 @@ void main(){
   return { dessine: (a, b) => dessine(a, b), libere: () => { const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
 }
 const canvasHeros = (r, h) => `<div class="heros" data-heros="${r}" style="height:${h}px;width:${h * HAW / HAH}px" role="img" aria-label="Ton héros, rang ${RANGS[r].nom}">${calquesHeros(r, HAW, HAH, HAH - 14)}</div>`;
-const calme = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* Anime le héros et son aura tant qu'il est affiché. k : pixels d'écran par unité. */
 function animeVie(el, r, w, h, sol, fin) {
   const k = Math.min(3, Math.max(1, Math.round(fin))); // l'aura reste en pixels, le héros suit la finesse de l'écran
